@@ -1440,8 +1440,9 @@ export interface ScheduledMessageResponse {
 }
 
 export const scheduledMessageApi = {
-  listAll: (sessionId?: string, status?: string) => {
+  listAll: (sessionId?: string, status?: string, compact = false) => {
     const params = new URLSearchParams();
+    if (compact) params.append('compact', 'true');
     if (sessionId) params.append('sessionId', sessionId);
     if (status) params.append('status', status);
     const qs = params.toString();

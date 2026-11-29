@@ -34,12 +34,13 @@ export class ScheduledMessageController {
     @CurrentApiKey() apiKey: ApiKey,
     @Query('sessionId') sessionId?: string,
     @Query('status') status?: string,
+    @Query('compact') compact?: string,
   ): Promise<ScheduledMessage[]> {
     // Match session-list visibility: only an unscoped administrator can list everything.
     const allowedSessions = apiKey.role === ApiKeyRole.ADMIN && !apiKey.allowedSessions?.length
       ? undefined
       : apiKey.allowedSessions ?? [];
-    return this.scheduledService.findAll({ sessionId, status, allowedSessions });
+    return this.scheduledService.findAll({ sessionId, status, allowedSessions, compact: compact === 'true' });
   }
 }
 

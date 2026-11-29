@@ -55,7 +55,7 @@ export function EasyHome() {
       : path;
   const schedules = useQuery({
     queryKey: ['easy-home', 'schedules'],
-    queryFn: () => scheduledMessageApi.listAll(),
+    queryFn: () => scheduledMessageApi.listAll(undefined, undefined, true),
     staleTime: 30_000,
     refetchInterval: 30_000,
   });

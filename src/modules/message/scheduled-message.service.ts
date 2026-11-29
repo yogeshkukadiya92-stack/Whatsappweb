@@ -139,10 +139,14 @@ export class ScheduledMessageService implements OnApplicationBootstrap, OnApplic
     return this.repo.save(item);
   }
 
-  async findAll(options?: { sessionId?: string; status?: string; allowedSessions?: string[] }): Promise<ScheduledMessage[]> {
+  async findAll(options?: { compact?: boolean; sessionId?: string; status?: string; allowedSessions?: string[] }): Promise<ScheduledMessage[]> {
     // An explicit empty scope means no access, including when a session query is supplied.
     if (options?.allowedSessions?.length === 0) return [];
     const qb = this.repo.createQueryBuilder('item');
+    if (options?.compact) {
+      const columns = this.repo.metadata.columns.filter(column => column.propertyName !== 'details');
+      qb.select(columns.map(column => `item.${column.propertyName}`));
+    }
     if (options?.allowedSessions) {
       qb.andWhere('item.sessionId IN (:...allowedSessions)', { allowedSessions: options.allowedSessions });
     }
