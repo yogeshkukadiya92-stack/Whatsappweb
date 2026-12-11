@@ -2633,7 +2633,7 @@ export function MessageTester() {
                           <span className={`status-pill pill-${item.status}`}>
                             {item.status === 'pending'
                               ? isPast
-                                ? 'Sending now...'
+                                ? 'Overdue'
                                 : 'Scheduled'
                               : item.status === 'sent'
                                 ? 'Done'

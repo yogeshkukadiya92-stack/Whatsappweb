@@ -27,6 +27,9 @@ import { EngineStatus } from '../../engine/interfaces/whatsapp-engine.interface'
 import { EngineNotReadyError } from '../../common/errors/engine-not-ready.error';
 import { DateTransformer } from '../../common/transformers/date.transformer';
 
+// Give a disconnected account time to reconnect before its first send is due.
+const SESSION_WAKE_LEAD_MS = 60_000;
+
 @Injectable()
 export class ScheduledMessageService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(ScheduledMessageService.name);
@@ -221,7 +224,7 @@ export class ScheduledMessageService implements OnApplicationBootstrap, OnApplic
     return this.dispatchMessage(item);
   }
 
-  async dispatchMessage(item: ScheduledMessage): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  async dispatchMessage(item: ScheduledMessage, dueBy?: Date): Promise<{ success: boolean; messageId?: string; error?: string }> {
     if (this.executing.has(item.id)) {
       return { success: false, error: 'Already executing' };
     }
@@ -233,6 +236,9 @@ export class ScheduledMessageService implements OnApplicationBootstrap, OnApplic
       item = await this.findOne(item.sessionId, item.id);
       if (item.status !== ScheduledMessageStatus.PENDING) {
         return { success: false, error: `Message is ${item.status}; it is not pending` };
+      }
+      if (dueBy && item.scheduledAt > dueBy) {
+        return { success: false, error: 'Message was rescheduled' };
       }
       if (this.ownership && !this.ownership.owns(item.sessionId)) {
         return { success: false, error: 'Waiting for the session owner' };
@@ -462,12 +468,18 @@ export class ScheduledMessageService implements OnApplicationBootstrap, OnApplic
     this.processing = true;
     try {
       const now = new Date();
-      const nowParam = (DateTransformer.to(now) as string | Date | null) ?? now;
+      const wakeUntil = this.engines && this.sessionService
+        ? new Date(now.getTime() + SESSION_WAKE_LEAD_MS)
+        : now;
+      const wakeUntilParam = DateTransformer.to(wakeUntil) ?? wakeUntil;
 
       const due = await this.repo
         .createQueryBuilder('item')
+        // Disconnected sessions can retain large media payloads for days. Poll only
+        // identifiers; dispatchMessage reloads the full row after readiness checks.
+        .select(['item.id', 'item.sessionId', 'item.scheduledAt'])
         .where('item.status = :status', { status: ScheduledMessageStatus.PENDING })
-        .andWhere('item.scheduled_at <= :now', { now: nowParam })
+        .andWhere('item.scheduled_at <= :wakeUntil', { wakeUntil: wakeUntilParam })
         .orderBy('item.scheduled_at', 'ASC')
         .take(25)
         .getMany();
@@ -483,7 +495,7 @@ export class ScheduledMessageService implements OnApplicationBootstrap, OnApplic
           if (this.sessionService && !this.wakingSessions.has(item.sessionId)) {
             this.wakingSessions.add(item.sessionId);
             this.logger.log(
-              `Scheduled message ${item.id} is due, but session ${item.sessionId} is not ready; auto-waking session now`,
+              `Scheduled message ${item.id} is scheduled for ${item.scheduledAt.toISOString()}, but session ${item.sessionId} is not ready; auto-waking session now`,
             );
             void this.sessionService
               .start(item.sessionId)
@@ -501,7 +513,7 @@ export class ScheduledMessageService implements OnApplicationBootstrap, OnApplic
           continue;
         }
 
-        await this.dispatchMessage(item);
+        if (item.scheduledAt <= now) await this.dispatchMessage(item, now);
       }
     } catch (err) {
       this.logger.error(`Error checking due scheduled messages: ${String(err)}`);

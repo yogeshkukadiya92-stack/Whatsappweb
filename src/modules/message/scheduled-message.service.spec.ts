@@ -354,7 +354,7 @@ describe('ScheduledMessageService', () => {
     expect(messageService.sendText).toHaveBeenCalledTimes(1);
   });
 
-  it('automatically wakes up a disconnected session when a message is due', async () => {
+  it('wakes up a disconnected session before the send time without sending early', async () => {
     const registry = new EngineRegistry();
     const mockSessionService = {
       start: jest.fn().mockResolvedValue(undefined),
@@ -370,12 +370,15 @@ describe('ScheduledMessageService', () => {
     const item = await service.create('sess-auto-wake', {
       recipient: '628111',
       messageType: 'text',
-      scheduledAt: new Date(Date.now() - 1000).toISOString(),
+      scheduledAt: new Date(Date.now() + 30_000).toISOString(),
       details: { content: 'Wake up and send' },
     });
 
     await service.processDueMessages();
     expect(mockSessionService.start).toHaveBeenCalledWith('sess-auto-wake');
+    registry.set('sess-auto-wake', { getStatus: () => EngineStatus.READY } as any);
+    await service.processDueMessages();
+    expect(messageService.sendText).not.toHaveBeenCalled();
     expect((await service.findOne('sess-auto-wake', item.id)).status).toBe(ScheduledMessageStatus.PENDING);
   });
 
