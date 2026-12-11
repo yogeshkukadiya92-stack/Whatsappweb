@@ -23,13 +23,6 @@ export interface QuickReply {
   category?: string;
 }
 
-export interface ChatAssignment {
-  chatId: string;
-  agentId: string | null;
-  assignedAt?: string;
-  assignedBy?: string;
-}
-
 const DEFAULT_AGENTS: AgentMember[] = [
   { id: 'agent-1', name: 'Alex Johnson', role: 'Sales Lead', avatarColor: '#3b82f6', email: 'alex@company.com' },
   { id: 'agent-2', name: 'Sara Connor', role: 'Support Specialist', avatarColor: '#10b981', email: 'sara@company.com' },
@@ -78,7 +71,6 @@ const DEFAULT_QUICK_REPLIES: QuickReply[] = [
 
 const STORAGE_KEYS = {
   AGENTS: 'openwa_multiagent_members',
-  ASSIGNMENTS: 'openwa_multiagent_assignments',
   NOTES: 'openwa_multiagent_notes',
   QUICK_REPLIES: 'openwa_multiagent_quick_replies',
   CURRENT_AGENT_ID: 'openwa_multiagent_active_agent_id',
@@ -108,31 +100,6 @@ export const agentInboxStore = {
 
   setCurrentAgentId(id: string): void {
     localStorage.setItem(STORAGE_KEYS.CURRENT_AGENT_ID, id);
-  },
-
-  // Assignments: record map of chatId -> agentId
-  getAssignments(): Record<string, string | null> {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEYS.ASSIGNMENTS);
-      return stored ? JSON.parse(stored) : {};
-    } catch {
-      return {};
-    }
-  },
-
-  getAssignmentForChat(chatId: string): string | null {
-    const map = this.getAssignments();
-    return map[chatId] || null;
-  },
-
-  assignChat(chatId: string, agentId: string | null): void {
-    const map = this.getAssignments();
-    if (agentId) {
-      map[chatId] = agentId;
-    } else {
-      delete map[chatId];
-    }
-    localStorage.setItem(STORAGE_KEYS.ASSIGNMENTS, JSON.stringify(map));
   },
 
   // Internal Notes: record list of notes for a chat

@@ -743,13 +743,15 @@ export class SessionService implements OnModuleDestroy, OnModuleInit, OnApplicat
     return paginate(mapped, opts.limit, opts.offset);
   }
 
-  async getChats(id: string, opts: ListOptions = {}): Promise<ChatSummary[]> {
+  async getChats(id: string, opts: ListOptions = {}, allowedChatIds?: ReadonlySet<string>): Promise<ChatSummary[]> {
     await this.findOne(id); // Verify session exists
     const engine = this.requireEngine(id);
 
     // Most-recent first, then bound the response window. Sorting before the cap means a capped
     // response is the N newest chats (what clients show first) rather than an arbitrary slice.
-    const chats = [...(await engine.getChats())].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    const allChats = await engine.getChats();
+    const chats = allowedChatIds ? allChats.filter(chat => allowedChatIds.has(chat.id)) : [...allChats];
+    chats.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     return paginate(chats, opts.limit, opts.offset);
   }
 

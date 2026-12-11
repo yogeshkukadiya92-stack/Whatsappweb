@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { useRole } from '../hooks/useRole';
 import { nextReconnectState } from '../utils/reconnectState';
 import { applyIncomingToChatList } from '../utils/chatList';
 import { filterChats, filterChannels, groupStatusesByContact } from '../utils/chatFilters';
@@ -18,8 +20,6 @@ import { useProfilePicture } from '../hooks/useProfilePicture';
 import { useProfilePictures } from '../hooks/useProfilePictures';
 import { useResolvedPhone } from '../hooks/useResolvedPhone';
 import { formatPhoneForDisplay } from '../utils/formatPhone';
-import { agentInboxStore } from '../services/agentInbox';
-import { AgentAssignModal } from '../components/chats/AgentAssignModal';
 import { InternalNotesSection } from '../components/chats/InternalNotesSection';
 import {
   sessionApi,
@@ -160,12 +160,7 @@ export function Chats() {
     setActiveStatusContactId(null);
   }, []);
 
-  // Multi-Agent Inbox state
-  const [assignments, setAssignments] = useState<Record<string, string | null>>(() => agentInboxStore.getAssignments());
-  const [agentFilter, setAgentFilter] = useState<string>('all');
-  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
-  const currentAgent = useMemo(() => agentInboxStore.getCurrentAgent(), []);
-  const allAgents = useMemo(() => agentInboxStore.getAgents(), []);
+  const { role } = useRole();
 
   // Channels tab: only whatsapp-web.js implements channel listing/reading — Baileys throws 501 for
   // both, so the query is gated off entirely (never fired) rather than left to fail per-request.
@@ -793,15 +788,7 @@ export function Chats() {
   // One search box drives all three tabs; each matches on its own fields. Plain consts (not useMemo)
   // because chats/channelsQuery.data/statusesQuery.data are already stable, query-cached references,
   // so re-filtering on every render is cheap. See utils/chatFilters for the two status orderings.
-  const searchFilteredChats = filterChats(chats, searchQuery);
-  const filteredChats = searchFilteredChats.filter(chat => {
-    if (agentFilter === 'all') return true;
-    const assignedAgentId = assignments[chat.id];
-    if (agentFilter === 'unassigned') return !assignedAgentId;
-    if (agentFilter === 'assigned') return Boolean(assignedAgentId);
-    if (agentFilter === 'me') return assignedAgentId === currentAgent.id;
-    return assignedAgentId === agentFilter;
-  });
+  const filteredChats = filterChats(chats, searchQuery);
   // The channels zero-state ("not subscribed to any channels") stays keyed on the UNFILTERED list
   // below, so a non-matching search renders an empty list rather than claiming there are none.
   const filteredChannels = filterChannels(channelsQuery.data ?? [], searchQuery);
@@ -928,9 +915,6 @@ export function Chats() {
               onSearchQueryChange={setSearchQuery}
               onComposeStatus={() => setComposeOpen(true)}
               formatChatTime={formatChatTime}
-              assignments={assignments}
-              selectedAgentFilter={agentFilter}
-              onSelectAgentFilter={setAgentFilter}
               chatsTab={{
                 loading: loadingChats,
                 chats: filteredChats,
@@ -994,38 +978,12 @@ export function Chats() {
                       </span>
                     </div>
 
-                    {/* Multi-agent assignment trigger */}
-                    <div className="room-agent-action">
-                      {assignments[activeChat.id] ? (
-                        (() => {
-                          const assigned = allAgents.find(a => a.id === assignments[activeChat.id]);
-                          return (
-                            <button
-                              type="button"
-                              className="btn-agent-assigned"
-                              onClick={() => setIsAssignModalOpen(true)}
-                              title="Click to reassign agent"
-                            >
-                              <span
-                                className="agent-mini-dot"
-                                style={{ backgroundColor: assigned?.avatarColor || '#3b82f6' }}
-                              />
-                              <span>{assigned?.name || 'Assigned'}</span>
-                            </button>
-                          );
-                        })()
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn-agent-unassigned"
-                          onClick={() => setIsAssignModalOpen(true)}
-                          title="Assign to a team member"
-                        >
-                          <UserCheck size={14} />
-                          <span>Assign Agent</span>
-                        </button>
-                      )}
-                    </div>
+                    {role === 'admin' && (
+                      <Link className="btn-agent-unassigned" to="/team-inbox">
+                        <UserCheck size={14} />
+                        <span>Team Inbox</span>
+                      </Link>
+                    )}
                   </header>
 
                   {/* Team Internal Notes Drawer */}
@@ -1184,18 +1142,6 @@ export function Chats() {
         />
       )}
 
-      {activeChat && (
-        <AgentAssignModal
-          isOpen={isAssignModalOpen}
-          onClose={() => setIsAssignModalOpen(false)}
-          chatId={activeChat.id}
-          chatName={activeChat.name || activeChat.id}
-          currentAgentId={assignments[activeChat.id] || null}
-          onAssigned={agentId => {
-            setAssignments(prev => ({ ...prev, [activeChat.id]: agentId }));
-          }}
-        />
-      )}
     </div>
   );
 }

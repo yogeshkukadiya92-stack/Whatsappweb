@@ -28,11 +28,11 @@ export class User {
   @Column({ type: 'varchar', length: 190 })
   email!: string;
 
-  @Index({ unique: true })
+  @Index('IDX_users_login_username', { unique: true })
   @Column({ type: 'varchar', length: 100, nullable: true })
   username!: string | null;
 
-  @Index({ unique: true })
+  @Index('IDX_users_login_phone', { unique: true })
   @Column({ type: 'varchar', length: 32, nullable: true })
   phone!: string | null;
 

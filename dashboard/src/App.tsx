@@ -27,6 +27,8 @@ const EasyHome = lazy(() => import('./pages/EasyHome').then(m => ({ default: m.E
 const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
 const Sessions = lazy(() => import('./pages/Sessions').then(m => ({ default: m.Sessions })));
 const Chats = lazy(() => import('./pages/Chats').then(m => ({ default: m.Chats })));
+const TeamInbox = lazy(() => import('./pages/TeamInbox').then(m => ({ default: m.TeamInbox })));
+const AgentInboxPortal = lazy(() => import('./pages/TeamInbox').then(m => ({ default: m.AgentInboxPortal })));
 const Webhooks = lazy(() => import('./pages/Webhooks').then(m => ({ default: m.Webhooks })));
 const Templates = lazy(() => import('./pages/Templates').then(m => ({ default: m.Templates })));
 const Logs = lazy(() => import('./pages/Logs').then(m => ({ default: m.Logs })));
@@ -232,6 +234,7 @@ function AppContent() {
               <Route path="analytics" element={<Dashboard />} />
               <Route path="sessions" element={<Sessions />} />
               <Route path="chats" element={<Chats />} />
+              {role === 'admin' && <Route path="team-inbox" element={<TeamInbox />} />}
               <Route path="webhooks" element={<Webhooks />} />
               <Route path="templates" element={<Templates />} />
               <Route path="campaigns" element={<Campaigns />} />
@@ -256,6 +259,15 @@ function AppContent() {
 }
 
 function App() {
+  if (/^\/agent-inbox\/?$/.test(window.location.pathname)) {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<p>Loading Team Inbox…</p>}>
+          <AgentInboxPortal />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>

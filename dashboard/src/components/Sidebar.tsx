@@ -47,6 +47,7 @@ const sections: NavSection[] = [
     items: [
       { to: '/', icon: LayoutDashboard, label: 'Home', hint: 'Shortcuts and what needs your attention' },
       { to: '/chats', icon: MessageSquare, label: 'Inbox', hint: 'Read and reply to WhatsApp chats' },
+      { to: '/team-inbox', icon: Users, label: 'Team Inbox', hint: 'Assign WhatsApp chats to agents', adminOnly: true },
       { to: '/message-tester', icon: Send, label: 'Messages', hint: 'Send now or schedule for later' },
       { to: '/group-contacts', icon: Contact, label: 'Contacts & groups', hint: 'Your contacts and WhatsApp groups' },
     ],
