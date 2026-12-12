@@ -126,7 +126,7 @@ export class TeamInboxAgentController {
     @Param('chatId') chatId: string,
   ) {
     await this.inbox.requireAssignment(sessionId, chatId, req.inboxAgent.id);
-    const history = await this.messages.getChatHistory(sessionId, chatId);
+    const history = await this.messages.getInboxChatHistory(sessionId, chatId);
     await this.inbox.requireAssignment(sessionId, chatId, req.inboxAgent.id);
     return history;
   }
@@ -183,7 +183,7 @@ export class TeamInboxAdminController {
 
   @Get('sessions/:sessionId/chats/:chatId/history')
   history(@Param('sessionId', ParseUUIDPipe) sessionId: string, @Param('chatId') chatId: string) {
-    return this.messages.getChatHistory(sessionId, chatId);
+    return this.messages.getInboxChatHistory(sessionId, chatId);
   }
 
   @Post('sessions/:sessionId/chats/:chatId/reply')

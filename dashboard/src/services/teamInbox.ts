@@ -1,4 +1,4 @@
-import { API_BASE_URL, refreshSupabaseSession, type EngineHistoryMessage } from './api';
+import { API_BASE_URL, refreshSupabaseSession } from './api';
 import { getStoredApiKey } from '../utils/authStorage';
 
 export interface InboxAgent {
@@ -20,6 +20,14 @@ export interface InboxChat {
   timestamp: number;
   lastMessage?: string;
   agentId: string | null;
+}
+
+interface InboxMessage {
+  id: string;
+  body: string;
+  type: string;
+  timestamp: number;
+  fromMe: boolean;
 }
 
 interface Page<T> {
@@ -75,8 +83,7 @@ export function teamInboxApi(mode: 'admin' | 'agent', token?: string) {
     sessions: (offset: number) => request<Page<InboxSession>>(`/sessions?offset=${offset}`),
     chats: (sessionId: string, offset: number) =>
       request<Page<InboxChat>>(`/sessions/${encodeURIComponent(sessionId)}/chats?offset=${offset}`),
-    history: (sessionId: string, chatId: string) =>
-      request<EngineHistoryMessage[]>(`${chatPath(sessionId, chatId)}/history`),
+    history: (sessionId: string, chatId: string) => request<InboxMessage[]>(`${chatPath(sessionId, chatId)}/history`),
     reply: (sessionId: string, chatId: string, text: string) =>
       request(`${chatPath(sessionId, chatId)}/reply`, { method: 'POST', body: JSON.stringify({ text }) }),
     assign: (sessionId: string, chatId: string, agentId: string | null) =>

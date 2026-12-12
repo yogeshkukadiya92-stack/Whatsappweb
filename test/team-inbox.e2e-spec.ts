@@ -6,6 +6,8 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import request, { type Response } from 'supertest';
 import type { App } from 'supertest/types';
 import { Repository } from 'typeorm';
+import { EngineNotSupportedError } from '../src/common/errors/engine-not-supported.error';
+import { Message, MessageDirection } from '../src/modules/message/entities/message.entity';
 import { AppModule } from '../src/app.module';
 import { applyGlobalValidation } from '../src/config/app-validation';
 import { AuthService } from '../src/modules/auth/auth.service';
@@ -41,7 +43,24 @@ describe('Team Inbox chat access', () => {
       .spyOn(sessionService as unknown as { requireEngine: () => typeof engine }, 'requireEngine')
       .mockReturnValue(engine);
     const messageService = app.get(MessageService);
-    const read = jest.spyOn(messageService, 'getChatHistory').mockResolvedValue([]);
+    const read = jest
+      .spyOn(messageService, 'getChatHistory')
+      .mockRejectedValue(new EngineNotSupportedError('getChatHistory'));
+    const messages = app.get<Repository<Message>>(getRepositoryToken(Message, 'data'));
+    await messages.save([
+      {
+        sessionId: first.id,
+        chatId: '111@s.whatsapp.net',
+        from: chatIds[0],
+        to: '333@c.us',
+        waMessageId: 'assigned-message',
+        body: 'Stored reply',
+        direction: MessageDirection.OUTGOING,
+        timestamp: 123,
+      },
+      { sessionId: first.id, chatId: chatIds[1], from: chatIds[1], to: '333@c.us', body: 'Unassigned message' },
+      { sessionId: second.id, chatId: chatIds[0], from: chatIds[0], to: '333@c.us', body: 'Other session message' },
+    ]);
     const send = jest
       .spyOn(messageService, 'sendText')
       .mockResolvedValue({ messageId: 'test-message', timestamp: 100 });
@@ -108,7 +127,7 @@ describe('Team Inbox chat access', () => {
     await http
       .get(`${conversation(agent)}/history`)
       .set('Authorization', aliceAuth)
-      .expect(200);
+      .expect(200, [{ id: 'assigned-message', body: 'Stored reply', type: 'text', timestamp: 123, fromMe: true }]);
     await http
       .post(`${conversation(agent)}/reply`)
       .set('Authorization', aliceAuth)

@@ -9,6 +9,7 @@ import { ReplyMessageDto } from './dto/message-actions.dto';
 import { Message, MessageDirection } from './entities/message.entity';
 import { HookManager, applySendingGate } from '../../core/hooks';
 import { SendPacingService } from './send-pacing.service';
+import { EngineNotSupportedError } from '../../common/errors/engine-not-supported.error';
 import { createLogger } from '../../common/services/logger.service';
 import { parseWaId } from '../../engine/identity/wa-id';
 import { LidMappingStoreService } from '../../engine/identity/lid-mapping-store.service';
@@ -497,6 +498,25 @@ export class MessageService implements PluginMessagePort {
     return signal
       ? engine.getChatHistory(chatId, safeLimit, media, undefined, signal)
       : engine.getChatHistory(chatId, safeLimit, media);
+  }
+
+  async getInboxChatHistory(sessionId: string, chatId: string) {
+    try {
+      return await this.getChatHistory(sessionId, chatId);
+    } catch (error) {
+      if (!(error instanceof EngineNotSupportedError)) throw error;
+    }
+
+    // Engines such as Baileys cannot fetch live history. Use the gateway's captured messages
+    // for this session and chat, without returning media contents or internal message metadata.
+    const { messages } = await this.getMessages(sessionId, { chatId, inlineMedia: false });
+    return messages.map(message => ({
+      id: message.waMessageId || message.id,
+      body: message.body ?? '',
+      type: message.type,
+      timestamp: message.timestamp ?? Math.floor(message.createdAt.getTime() / 1000),
+      fromMe: message.direction === MessageDirection.OUTGOING,
+    }));
   }
 
   // ========== Delete Message ==========
